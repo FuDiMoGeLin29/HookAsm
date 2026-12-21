@@ -164,9 +164,12 @@ namespace HookAsm
 		a.push(x86::r15);
 		//add dwprd ptr [rso+0x88],0x5E   (修正ret返回地址)
 		a.add(x86::dword_ptr(x86::rsp, 0x88), 0x5E);
-		uint8_t subRSPValue = isRSPAlign16Bytes ? 0x8 : 0x10;
+		// Win64 callbacks may use all four home slots. Keep those writes
+		// below the saved registers, with the same stack alignment.
+		uint8_t subRSPValue = isRSPAlign16Bytes ? 0x28 : 0x30;
 		a.sub(x86::rsp, subRSPValue);
 		//lea rcx,[rsp+0x8]/lea rcx,[rsp+0x10]
+		// RCX points to the saved register frame above the home slots.
 		a.lea(x86::rcx, x86::ptr(x86::rsp, subRSPValue));
 		a.movabs(x86::rax, hookCallBackAddress);
 		a.call(x86::rax);
@@ -280,7 +283,6 @@ namespace HookAsm
 		/*BYTE asmByteArr[DISASM_SIZE + sizeof(HookCallByteArr) + sizeof(HookJmpLong)];*/
 		BYTE* asmByteArr = new BYTE[disAsmRes->totalNewLength + stubSize + sizeof(HookJmpLong)];
 		//int hookCall = 0;
-		BYTE subRSPValue = isRSPAlign16Bytes ? 0x8 : 0x10;
 		std::vector<uint8_t> hookCallByteArr;
 		switch (originalCodeLocation)
 		{
