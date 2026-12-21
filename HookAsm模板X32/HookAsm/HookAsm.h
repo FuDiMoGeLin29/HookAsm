@@ -138,17 +138,18 @@ namespace HookAsm
 			uint8_t reserved[6];    // 填充到 16 字节
 		} st_regs[8];              // 每个 ST 寄存器占 16 字节
 
-		// XMM0-XMM7 寄存器 (0xA0-0x1FF)
+		// XMM0-XMM7 寄存器 (0xA0-0x11F)
 		struct alignas(16) {
 			uint8_t xmm[16];       // 128-bit XMM 寄存器
 		} xmm_regs[8];
 
 		// 保留区域 (不同处理器可能有扩展)
-		uint8_t reserved[224];     // 0x180-0x1FF
+		uint8_t reserved[224];     // 0x120-0x1FF
 	};
 #pragma pack(pop)              // 恢复默认对齐
 
-	// 验证基础大小
+	// FXSAVE / FXRSTOR 需要至少 512 字节且按 16 字节对齐。
+	static_assert(alignof(FXSAVE_Area) >= 16, "FXSAVE_Area alignment error");
 	static_assert(sizeof(FXSAVE_Area) >= 512, "FXSAVE_Area size error");
 
 	typedef void(_stdcall* HookCallBack)(Register& reg);
@@ -169,9 +170,9 @@ namespace HookAsm
 	Eflags Asm_Cmp(int32_t num1, int32_t num2);
 	//使用汇编test指令取得标志位
 	Eflags Asm_Test(int32_t num1, int32_t num2);
-	//保存全部浮点数寄存器
+	// 保存当前线程的 x87、MMX、XMM 和 MXCSR，每次调用返回独立快照。
 	FXSAVE_Area Asm_Fxsave();
-	//恢复全部浮点数寄存器
+	// 从传入的快照恢复当前线程的寄存器状态。
 	void Asm_Fxrstor(const FXSAVE_Area& theFxsaveArea);
 	/// <summary>
 	/// 生成ret XXXX指令的EIP地址

@@ -186,9 +186,9 @@ namespace HookAsm
 		const int64_t fromAddress;
 	};
 
-	// 必须 16 字节对齐（AVX 需要 64 字节对齐）
+	// 保留原有的 64 字节对齐。
 #pragma pack(push, 1)
-	struct alignas(64) FXSAVE64_Area {  // 使用 64 对齐以兼容 AVX（可选）
+	struct alignas(64) FXSAVE64_Area {
 		// --- 基本部分 (512 bytes) ---
 		// FPU/MMX 控制部分 (0x00-0x1F)
 		uint16_t fpu_control_word;     // 0x00
@@ -210,17 +210,13 @@ namespace HookAsm
 			uint8_t reserved[6];        // 填充到 16 字节
 		} st_regs[8];                   // ST0-ST7
 
-		// XMM0-XMM15 寄存器 (0xA0-0x1FF)
+		// XMM0-XMM15 寄存器 (0xA0-0x19F)
 		struct alignas(16) {
 			uint8_t xmm[16];           // 128-bit XMM
 		} xmm_regs[16];                // 64 位下 XMM0-XMM15
 
-		// 保留区域 (0x200-0x3FF)
-		uint8_t reserved[384];         // 可能包含扩展状态（如 AVX）
-
-		// --- 扩展部分（AVX 需额外 64 字节）---
-		// YMM0-YMM15 高 128 位 (仅当支持 AVX 时存在)
-		// uint8_t ymm_hi[16*16];       // 0x300-0x3FF (可选)
+		// 保留原有布局。FXSAVE 只使用前 512 字节，不保存 YMM 高位。
+		uint8_t reserved[384];
 	};
 #pragma pack(pop)
 
@@ -273,12 +269,13 @@ namespace HookAsm
 	/// <param name="theJmpAddress">Jmp到地址</param>
 	void Asm_Mov_Rsp_And_Jmp_Free(int64_t theRsp, int64_t theJmpAddress);
 
-	//保存全部浮点数寄存器
+	// 保存当前线程的 x87、MMX、XMM 和 MXCSR，每次调用返回独立快照。
 	FXSAVE64_Area Asm_Fxsave();
-	//恢复全部浮点数寄存器
+	// 从传入的快照恢复当前线程的寄存器状态。
 	void Asm_Fxrstor(const FXSAVE64_Area& theFxsaveArea);
 
-	// 验证基础大小
+	// FXSAVE / FXRSTOR 需要至少 512 字节且按 16 字节对齐。
+	static_assert(alignof(FXSAVE64_Area) >= 16, "FXSAVE64_Area alignment error");
 	static_assert(sizeof(FXSAVE64_Area) >= 512, "FXSAVE64_Area size error");
 
 	/// <summary>

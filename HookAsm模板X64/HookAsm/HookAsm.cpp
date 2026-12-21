@@ -858,22 +858,18 @@ namespace HookAsm
 		}
 	}
 
-#pragma pack(push, 1)        // 取消结构体对齐填充
-	alignas(64) volatile FXSAVE64_Area gFxsave_area;
-#pragma pack(pop)              // 恢复默认对齐
-
-	FXSAVE64_Area Asm_Fxsave()
+	NOINLINE FXSAVE64_Area Asm_Fxsave()
 	{
 		FXSAVE64_Area result;
-		_fxsave((void*)&gFxsave_area);
-		memcpy(&result, (void*)&gFxsave_area, sizeof(FXSAVE64_Area));
+		// FXSAVE 不写入所有保留字节。用整数指令清零，避免保存前改写 XMM。
+		__stosb(reinterpret_cast<unsigned char*>(&result), 0, sizeof(result));
+		_fxsave(&result);
 		return result;
 	}
 
-	void Asm_Fxrstor(const FXSAVE64_Area& theFxsaveArea)
+	NOINLINE void Asm_Fxrstor(const FXSAVE64_Area& theFxsaveArea)
 	{
-		memcpy((void*)&gFxsave_area, &theFxsaveArea, sizeof(FXSAVE64_Area));
-		_fxrstor((void*)&gFxsave_area);
+		_fxrstor(&theFxsaveArea);
 	}
 
 }

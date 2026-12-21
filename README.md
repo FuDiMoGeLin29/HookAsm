@@ -360,7 +360,7 @@ struct alignas(16) FXSAVE_Area {
     uint8_t reserved[224];
 };
 
-// x64：800 字节，64 字节对齐（兼容 AVX 对齐要求），XMM 扩展为 16 个
+// x64：字段共 800 字节，按 64 字节对齐后占 832 字节，XMM 扩展为 16 个
 struct alignas(64) FXSAVE64_Area {
     /* 同上 FPU 头部 32 字节 */
     struct { uint8_t data[10]; uint8_t reserved[6]; } st_regs[8];
@@ -369,7 +369,9 @@ struct alignas(64) FXSAVE64_Area {
 };
 ~~~
 
-两个结构都通过 `static_assert(sizeof(...) >= 512)` 做编译期校验，并使用文件内全局的 `alignas` 缓冲区配合 `_fxsave` / `_fxrstor` 完成保存与恢复。
+两个结构都在编译期检查大小至少为 512 字节、对齐至少为 16 字节。`Asm_Fxsave()` 直接将当前线程的状态保存到独立的返回对象，`Asm_Fxrstor(area)` 直接从传入的快照恢复。两者不使用共享缓冲区。多线程并发或同线程嵌套调用时，每次保存都应保留自己的快照，嵌套时按相反顺序恢复。恢复期间请勿修改对应快照。
+
+`FXSAVE` 只使用对象的前 512 字节，不保存 YMM / ZMM 的高位。
 
 ### 3. 跳板（stub）生成差异
 
